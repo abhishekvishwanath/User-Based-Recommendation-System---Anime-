@@ -11,6 +11,17 @@ rating_df = rating_df.drop_duplicates(['user_id', 'anime_id'])
 user_item_matrix = rating_df.pivot(index='user_id', columns='anime_id', values='rating')
 user_similarity = cosine_similarity(user_item_matrix.fillna(0))
 
+def get_similar_users(user_id, user_item_matrix, user_similarity, n=5):
+    """Get top n similar users with their similarity scores"""
+    user_scores = user_similarity[user_id - 1]
+    similar_users = sorted(enumerate(user_scores), key=lambda x: x[1], reverse=True)
+    # Skip the first one (user themselves) and get top n
+    top_similar = []
+    for idx, score in similar_users[1:n+1]:
+        actual_user_id = user_item_matrix.index[idx]
+        top_similar.append((actual_user_id, score))
+    return top_similar
+
 def user_based_recommendations(user_id, user_item_matrix, user_similarity, n=5):
     user_scores = user_similarity[user_id - 1]
     similar_users = sorted(enumerate(user_scores), key=lambda x: x[1], reverse=True)
@@ -30,7 +41,7 @@ user_recommendations = user_based_recommendations(user_id, user_item_matrix, use
 import streamlit as st
 
 st.set_page_config(page_title='Anime Recommender', layout='wide')
-st.title('Collaborative Filtering Recommendation System (Anime)')
+st.title('🎎 Anime Recommendation System - User Based Collaborative Filtering')
 
 with st.sidebar:
     st.header('Configuration')
@@ -41,10 +52,12 @@ with st.sidebar:
 if run_btn:
     try:
         recs = user_based_recommendations(int(ui_user_id), user_item_matrix, user_similarity, n=int(n_recs))
+        similar_users = get_similar_users(int(ui_user_id), user_item_matrix, user_similarity, n=5)
     except Exception as e:
         st.error('Error while generating recommendations using your notebook functions.')
         st.exception(e)
         recs = []
+        similar_users = []
 
     st.subheader('Recommendations')
     if not recs:
@@ -56,5 +69,12 @@ if run_btn:
             except Exception:
                 name = f'Anime ID {aid}'
             st.write(f'- {name}')
+    
+    st.subheader('Top 5 Similar Users')
+    if similar_users:
+        for user_id_sim, similarity_score in similar_users:
+            st.write(f'- User ID: {user_id_sim}, Similarity Score: {similarity_score:.4f}')
+    else:
+        st.info('No similar users found.')
 
 st.caption('Streamlit UI only; your original notebook logic above remains unchanged.')
